@@ -10,11 +10,11 @@ class Ledger:
         payload=json.dumps({'id':task_id,'description':description},sort_keys=True,ensure_ascii=False)
         digest=hashlib.sha256(payload.encode()).hexdigest()
         with self.db:
-            row=self.db.execute('SELECT digest FROM tasks WHERE id=?',(task_id,)).fetchone()
-            if row:
+            result=self.db.execute('INSERT INTO tasks VALUES(?,?,?,?) ON CONFLICT(id) DO NOTHING',(task_id,digest,payload,'pending'))
+            if result.rowcount == 0:
+                row=self.db.execute('SELECT digest FROM tasks WHERE id=?',(task_id,)).fetchone()
                 if row[0]!=digest: raise ValueError('Conflicting task ID')
                 return 'duplicate'
-            self.db.execute('INSERT INTO tasks VALUES(?,?,?,?)',(task_id,digest,payload,'pending'))
         return 'pending'
     def decision(self, task_id, approve):
         if type(approve) is not bool: raise ValueError('Explicit human decision required')
